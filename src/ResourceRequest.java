@@ -1,51 +1,38 @@
 public class ResourceRequest {
+    private int id, needed, delivered;
     private Neighborhood area;
-    private String item;
-    private int needed;
-    private int delivered;
-    private String sentFrom;
+    private String item, sentFrom;
 
     public ResourceRequest(Neighborhood area, String item, int needed) {
-        this.area = area;
-        this.item = item;
-        this.needed = needed;
-        this.delivered = 0;
-        this.sentFrom = "";
+        this(0, area, item, needed, 0, "");
     }
 
-    public void recordDelivery(String warehouseName, int amount) {
-        if (amount > 0) {
-            delivered += amount;
-            if (sentFrom.isEmpty()) {
-                sentFrom = warehouseName + " (" + amount + ")";
-            } else {
-                sentFrom += " + " + warehouseName + " (" + amount + ")";
-            }
-        }
+    public ResourceRequest(int id, Neighborhood area, String item, int needed, int delivered, String sentFrom) {
+        this.id = id; this.area = area; this.item = item; this.needed = needed;
+        this.delivered = delivered; this.sentFrom = sentFrom == null ? "" : sentFrom;
     }
 
-    public int getRemaining() {
-        return needed - delivered;
+    public void recordDelivery(String warehouse, int amount) {
+        if (amount <= 0) return;
+        delivered += amount;
+        sentFrom = sentFrom.isEmpty() ? warehouse + " (" + amount + ")"
+                : sentFrom + " + " + warehouse + " (" + amount + ")";
     }
+
+    public int getRemaining() { return needed - delivered; }
 
     public String getStatus() {
-        if (delivered == 0) {
-            return "WAITING";
-        } else if (delivered < needed) {
-            return "PARTIAL";
-        } else {
-            return "DONE";
-        }
+        if (!area.isRoadOpen() && getRemaining() > 0) return "BLOCKED";
+        if (delivered == 0) return "WAITING";
+        if (delivered < needed) return "PARTIAL";
+        return "DONE";
     }
 
+    public int getId() { return id; }
+    public void setId(int id) { this.id = id; }
     public Neighborhood getArea() { return area; }
     public String getItem() { return item; }
     public int getNeeded() { return needed; }
     public int getDelivered() { return delivered; }
-    public String getSentFrom() {
-        if (sentFrom.isEmpty()) {
-            return "-";
-        }
-        return sentFrom;
-    }
+    public String getSentFrom() { return sentFrom; }
 }
