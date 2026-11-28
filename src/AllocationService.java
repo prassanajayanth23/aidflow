@@ -1,14 +1,14 @@
 public class AllocationService {
 
     public void dispatch(ResourceRequest[] requests, int count, ReliefCenter[] warehouses) {
-        // Bubble sort by priority score
+        // Bubble sort
         for (int i = 0; i < count - 1; i++)
             for (int j = 0; j < count - 1 - i; j++)
                 if (requests[j].getArea().getPriorityScore() < requests[j + 1].getArea().getPriorityScore()) {
                     ResourceRequest t = requests[j]; requests[j] = requests[j + 1]; requests[j + 1] = t;
                 }
 
-        // Allocate: nearest first, then fallback to others
+        // Allocation
         for (int i = 0; i < count; i++) {
             ResourceRequest r = requests[i];
             if (!r.getArea().isRoadOpen()) continue;
@@ -17,30 +17,25 @@ public class AllocationService {
             for (int j = 0; j < warehouses.length && remaining > 0; j++) {
                 if (!warehouses[j].getName().equals(r.getArea().getNearestWarehouse())) continue;
                 int g = warehouses[j].allocate(r.getItem(), remaining);
-                r.recordDelivery(warehouses[j].getName(), g);
-                remaining -= g;
+                r.recordDelivery(warehouses[j].getName(), g); remaining -= g;
             }
             for (int j = 0; j < warehouses.length && remaining > 0; j++) {
                 if (warehouses[j].getName().equals(r.getArea().getNearestWarehouse())) continue;
                 int g = warehouses[j].allocate(r.getItem(), remaining);
-                r.recordDelivery(warehouses[j].getName(), g);
-                remaining -= g;
+                r.recordDelivery(warehouses[j].getName(), g); remaining -= g;
             }
         }
-
         printReport(requests, count);
     }
 
     private void printReport(ResourceRequest[] requests, int count) {
-        int totalNeeded = 0, totalDelivered = 0, blockedCount = 0;
-        int missingFood = 0, missingWater = 0, missingMed = 0;
+        int totalNeeded = 0, totalDelivered = 0;
 
-        System.out.println("\n  ==================================================================================");
-        System.out.println("    DISPATCH REPORT - BAYPORT");
-        System.out.println("  ==================================================================================");
-        System.out.printf("  %-4s %-17s %-10s %-9s %-11s %-10s %s%n",
-                "#", "AREA", "DANGER", "ITEM", "DELIVERED", "STATUS", "SENT FROM");
-        System.out.println("  ----------------------------------------------------------------------------------");
+        System.out.println("\n" + ConsoleUI.SLATE + "  ╭──────────────────────────────────────────────────────────────────────────╮" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.SLATE + "  │ " + ConsoleUI.RESET + ConsoleUI.BOLD + "OFFICIAL DISPATCH REPORT" + ConsoleUI.RESET + ConsoleUI.GRAY + "                                        │" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.SLATE + "  ╰──────────────────────────────────────────────────────────────────────────╯" + ConsoleUI.RESET);
+
+        System.out.println("  " + ConsoleUI.GRAY + ConsoleUI.pad("AREA", 17) + ConsoleUI.pad("DANGER", 14) + ConsoleUI.pad("ITEM", 9) + ConsoleUI.pad("DELIVERED", 12) + ConsoleUI.pad("STATUS", 12) + "SENT FROM" + ConsoleUI.RESET);
 
         for (int i = 0; i < count; i++) {
             ResourceRequest r = requests[i];
@@ -48,46 +43,30 @@ public class AllocationService {
             totalDelivered += r.getDelivered();
             String status = r.getStatus();
 
-            if (status.equals("BLOCKED")) {
-                blockedCount++;
-            } else {
-                int missing = r.getRemaining();
-                if (missing > 0) {
-                    if (r.getItem().equals("FOOD")) missingFood += missing;
-                    else if (r.getItem().equals("WATER")) missingWater += missing;
-                    else missingMed += missing;
-                }
-            }
+            System.out.print("  " + ConsoleUI.pad(r.getArea().getName(), 17));
+            System.out.print(ConsoleUI.pad(ConsoleUI.tagDanger(r.getArea().getDanger()), 14));
+            System.out.print(ConsoleUI.pad(r.getItem(), 9));
+            System.out.print(ConsoleUI.pad(r.getDelivered() + " / " + r.getNeeded(), 12));
+            System.out.print(ConsoleUI.pad(ConsoleUI.tagStatus(status), 12));
 
-            String src = r.getSentFrom().isEmpty() ? "-" : r.getSentFrom();
-            System.out.printf("  %-4d %-17s %-10s %-9s %-11s %-10s %s%n",
-                    (i + 1), r.getArea().getName(), r.getArea().getDanger(),
-                    r.getItem(), r.getDelivered() + "/" + r.getNeeded(), status, src);
+            String src = r.getSentFrom().isEmpty() ? ConsoleUI.GRAY + "-" + ConsoleUI.RESET : r.getSentFrom();
+            System.out.println(src);
 
             if (status.equals("BLOCKED")) {
                 ResourceRequest t = suggestReroute(r, requests, count);
-                if (t != null)
-                    System.out.printf("       -> suggest reroute to %s (%s, needs %d %s)%n",
-                            t.getArea().getName(), t.getArea().getDanger(), t.getRemaining(), t.getItem());
-                else
-                    System.out.println("       -> no reachable area needs " + r.getItem() + " right now.");
+                if (t != null) {
+                    System.out.println(ConsoleUI.GRAY + "     └─> " + ConsoleUI.RESET + "Suggest reroute to " + ConsoleUI.BOLD + t.getArea().getName() + ConsoleUI.RESET + ConsoleUI.GRAY + " (needs " + t.getRemaining() + " " + t.getItem() + ")" + ConsoleUI.RESET);
+                } else {
+                    System.out.println(ConsoleUI.GRAY + "     └─> No reachable area needs " + r.getItem() + " right now." + ConsoleUI.RESET);
+                }
             }
         }
 
-        System.out.println("  ----------------------------------------------------------------------------------");
-        System.out.println("  Delivered : " + totalDelivered + " / " + totalNeeded + " units");
-        if (blockedCount > 0)
-            System.out.println("  Road Alert: " + blockedCount + " request(s) blocked by flooded roads.");
-        if (missingFood > 0 || missingWater > 0 || missingMed > 0) {
-            System.out.print("  Shortage  : ");
-            if (missingFood > 0) System.out.print(missingFood + " FOOD  ");
-            if (missingWater > 0) System.out.print(missingWater + " WATER  ");
-            if (missingMed > 0) System.out.print(missingMed + " MEDICAL");
-            System.out.println();
-        } else if (blockedCount == 0) {
-            System.out.println("  Status    : All requests fulfilled");
-        }
-        System.out.println("  ==================================================================================");
+        System.out.println(ConsoleUI.GRAY + "  ────────────────────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
+        System.out.printf("  TOTAL DELIVERED: %s%d / %d%s%n", ConsoleUI.BOLD, totalDelivered, totalNeeded, ConsoleUI.RESET);
+        double rate = (totalNeeded == 0) ? 100 : ((double) totalDelivered / totalNeeded) * 100;
+        System.out.printf("  EFFICIENCY RATE: %s %.1f%%%n", ConsoleUI.bar(totalDelivered, totalNeeded, 30), rate);
+        System.out.println();
     }
 
     private ResourceRequest suggestReroute(ResourceRequest blocked, ResourceRequest[] requests, int count) {
