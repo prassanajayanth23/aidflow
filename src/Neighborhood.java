@@ -1,34 +1,21 @@
 public class Neighborhood {
-    private String name;
-    private String situation;
+    private String name, situation, danger, nearestWarehouse;
     private int population;
-    private String danger; // CRITICAL, HIGH, MEDIUM, LOW
-    private String nearestWarehouse;
-    private boolean roadOpen;
+    private boolean roadOpen = true;
 
     public Neighborhood(String name, String situation, int population, String danger, String nearestWarehouse) {
-        this.name = name;
-        this.situation = situation;
-        this.population = population;
-        this.danger = danger;
-        this.nearestWarehouse = nearestWarehouse;
-        this.roadOpen = true; // Open by default
+        this.name = name; this.situation = situation; this.population = population;
+        this.danger = danger; this.nearestWarehouse = nearestWarehouse;
     }
 
     public int getPriorityScore() {
-        int base = 1000;
-        if (danger.equals("CRITICAL")) {
-            base = 4000;
-        } else if (danger.equals("HIGH")) {
-            base = 3000;
-        } else if (danger.equals("MEDIUM")) {
-            base = 2000;
-        }
+        int base = danger.equals("CRITICAL") ? 4000 : danger.equals("HIGH") ? 3000
+                : danger.equals("MEDIUM") ? 2000 : 1000;
         return base + population;
     }
 
-    public void setDanger(String danger) { this.danger = danger; }
-    public void setRoadOpen(boolean roadOpen) { this.roadOpen = roadOpen; }
+    public void setDanger(String d) { danger = d; }
+    public void setRoadOpen(boolean o) { roadOpen = o; }
     public boolean isRoadOpen() { return roadOpen; }
     public String getName() { return name; }
     public String getSituation() { return situation; }
