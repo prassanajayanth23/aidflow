@@ -5,22 +5,48 @@ public class Main {
         Scanner sc = new Scanner(System.in);
         AllocationService service = new AllocationService();
 
-        Neighborhood[] areas = {
-                new Neighborhood("Harbor District", "Coastal flooding, homes submerged", 500, "CRITICAL", "Bayport Central"),
-                new Neighborhood("Old Town", "Power outage, roads blocked", 700, "HIGH", "Bayport Central"),
-                new Neighborhood("Market Square", "Water rising in lower streets", 450, "MEDIUM", "Bayport Central"),
-                new Neighborhood("Hillview", "Safe high ground, sheltering evacuees", 350, "LOW", "Hillview Depot")
-        };
+        try { Database.initialize(); } catch (DatabaseException e) {
+            System.out.println("FATAL: DB init failed — " + e.getMessage()); return;
+        }
 
-        ReliefCenter[] warehouses = {
-                new ReliefCenter("Bayport Central", 300, 350, 25),
-                new ReliefCenter("Hillview Depot", 200, 250, 15)
-        };
+        Repository repo = new Repository();
+        Neighborhood[] areas;
+        ReliefCenter[] warehouses;
 
-        ResourceRequest[] requests = new ResourceRequest[50];
-        int count = 0;
+        try {
+            areas = repo.loadNeighborhoods();
+            warehouses = repo.loadWarehouses();
+        } catch (DatabaseException e) {
+            System.out.println("FATAL: load failed — " + e.getMessage()); return;
+        }
+
+        // First run seeding
+        if (areas.length == 0) {
+            areas = new Neighborhood[] {
+                    new Neighborhood("Harbor District", "Coastal flooding, homes submerged", 500, "CRITICAL", "Bayport Central"),
+                    new Neighborhood("Old Town",        "Power outage, roads blocked",     700, "HIGH",     "Bayport Central"),
+                    new Neighborhood("Market Square",   "Water rising in lower streets",    450, "MEDIUM",   "Bayport Central"),
+                    new Neighborhood("Hillview",        "Safe high ground, sheltering evacuees", 350, "LOW", "Hillview Depot")
+            };
+            warehouses = new ReliefCenter[] {
+                    new ReliefCenter("Bayport Central", 300, 350, 25),
+                    new ReliefCenter("Hillview Depot",  200, 250, 15)
+            };
+            try {
+                for (int i = 0; i < areas.length; i++) repo.saveNeighborhood(areas[i]);
+                for (int i = 0; i < warehouses.length; i++) repo.saveWarehouse(warehouses[i]);
+            } catch (DatabaseException e) {
+                System.out.println("FATAL: seed failed — " + e.getMessage()); return;
+            }
+        }
+
+        ResourceRequest[] requests = new ResourceRequest[500];
+        int count;
+        try { count = repo.loadRequests(areas, requests); }
+        catch (DatabaseException e) { count = 0; }
 
         while (true) {
+            ConsoleUI.clear();
             int totalFood = 0, totalWater = 0, totalMed = 0;
             for (int i = 0; i < warehouses.length; i++) {
                 totalFood += warehouses[i].getFood();
@@ -28,161 +54,195 @@ public class Main {
                 totalMed += warehouses[i].getMedical();
             }
 
-            System.out.println("\n  ======================================================");
-            System.out.println("    AIDFLOW | Bayport Relief Dispatch");
-            System.out.println("    Requests: " + count + "  |  Stock: " + totalFood + " Food, " + totalWater + " Water, " + totalMed + " Med");
-            System.out.println("  ======================================================");
-            System.out.println("    1. View Full Overview (Areas, Stock & Requests)");
-            System.out.println("    2. Inspect Area & Add Request");
-            System.out.println("    3. Run Priority Dispatch");
-            System.out.println("    4. Restock Warehouse");
-            System.out.println("    5. Change Area Danger Level");
-            System.out.println("    6. Toggle Road Access (Open / Flooded)");
-            System.out.println("    0. Exit");
-            System.out.println("  ------------------------------------------------------");
+            System.out.println(ConsoleUI.SLATE + "  ╭──────────────────────────────────────────────────────────────────────────╮" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.SLATE + "  │ " + ConsoleUI.RESET + ConsoleUI.BOLD + "AIDFLOW DISPATCH OS" + ConsoleUI.RESET + ConsoleUI.GRAY + "                                      v1.0.4 │" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.SLATE + "  ╰──────────────────────────────────────────────────────────────────────────╯" + ConsoleUI.RESET);
 
-            int choice = readInt(sc, "  Choose (0-6): ", 0, 6);
+            System.out.printf("  %s FOOD %s %s %d%n", ConsoleUI.BOLD, ConsoleUI.RESET, ConsoleUI.bar(totalFood, 1000, 30), totalFood);
+            System.out.printf("  %s WATER%s %s %d%n", ConsoleUI.BOLD, ConsoleUI.RESET, ConsoleUI.bar(totalWater, 1000, 30), totalWater);
+            System.out.printf("  %s MED  %s %s %d%n", ConsoleUI.BOLD, ConsoleUI.RESET, ConsoleUI.bar(totalMed, 100, 30), totalMed);
+
+            System.out.println(ConsoleUI.GRAY + "  ────────────────────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
+            System.out.println("  [" + ConsoleUI.SLATE + "1" + ConsoleUI.RESET + "] Overview Map      [" + ConsoleUI.SLATE + "2" + ConsoleUI.RESET + "] Add Request       [" + ConsoleUI.SLATE + "3" + ConsoleUI.RESET + "] " + ConsoleUI.CORAL + "RUN DISPATCH" + ConsoleUI.RESET);
+            System.out.println("  [" + ConsoleUI.SLATE + "4" + ConsoleUI.RESET + "] Restock Depot     [" + ConsoleUI.SLATE + "5" + ConsoleUI.RESET + "] Change Danger     [" + ConsoleUI.SLATE + "6" + ConsoleUI.RESET + "] Toggle Roads");
+            System.out.println("  [" + ConsoleUI.SLATE + "7" + ConsoleUI.RESET + "] Advance Time      [" + ConsoleUI.SLATE + "8" + ConsoleUI.RESET + "] Add Area          [" + ConsoleUI.SLATE + "9" + ConsoleUI.RESET + "] Add Warehouse");
+            System.out.println("  [" + ConsoleUI.SLATE + "0" + ConsoleUI.RESET + "] Exit System");
+            System.out.println(ConsoleUI.GRAY + "  ────────────────────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
+
+            int choice = readInt(sc, "  " + ConsoleUI.SLATE + "❯" + ConsoleUI.RESET + " Command: ", 0, 9);
 
             if (choice == 1) {
-                System.out.println("\n  AREAS");
-                System.out.println("  ----------------------------------------------------------------------");
-                System.out.printf("  %-17s %-10s %-7s %-8s %-9s %s%n", "NAME", "DANGER", "POP.", "SCORE", "ROAD", "NEAREST DEPOT");
+                ConsoleUI.clear();
+                System.out.println(ConsoleUI.BOLD + "\n  CITY STATUS & LOGISTICS" + ConsoleUI.RESET);
+                System.out.println(ConsoleUI.GRAY + "  ────────────────────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
+                System.out.println("  " + ConsoleUI.GRAY + ConsoleUI.pad("AREA", 17) + ConsoleUI.pad("DANGER", 14) + ConsoleUI.pad("POP", 7) + ConsoleUI.pad("SCORE", 7) + ConsoleUI.pad("ROAD", 9) + "DEPOT" + ConsoleUI.RESET);
+
                 for (int i = 0; i < areas.length; i++) {
-                    String road = areas[i].isRoadOpen() ? "OPEN" : "CLOSED";
-                    System.out.printf("  %-17s %-10s %-7d %-8d %-9s %s%n",
-                            areas[i].getName(), areas[i].getDanger(),
-                            areas[i].getPopulation(), areas[i].getPriorityScore(),
-                            road, areas[i].getNearestWarehouse());
+                    System.out.print("  " + ConsoleUI.pad(areas[i].getName(), 17));
+                    System.out.print(ConsoleUI.pad(ConsoleUI.tagDanger(areas[i].getDanger()), 14));
+                    System.out.print(ConsoleUI.pad(String.valueOf(areas[i].getPopulation()), 7));
+                    System.out.print(ConsoleUI.pad(String.valueOf(areas[i].getPriorityScore()), 7));
+                    System.out.print(ConsoleUI.pad(ConsoleUI.tagRoad(areas[i].isRoadOpen()), 9));
+                    System.out.println(areas[i].getNearestWarehouse());
                 }
 
-                System.out.println("\n  WAREHOUSES");
-                System.out.println("  ----------------------------------------------------------------------");
-                System.out.printf("  %-20s %-9s %-9s %s%n", "DEPOT", "FOOD", "WATER", "MEDICAL");
-                for (int i = 0; i < warehouses.length; i++) {
-                    System.out.printf("  %-20s %-9d %-9d %d%n",
-                            warehouses[i].getName(), warehouses[i].getFood(),
-                            warehouses[i].getWater(), warehouses[i].getMedical());
-                }
+                System.out.println(ConsoleUI.GRAY + "\n  ────────────────────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
+                System.out.println(ConsoleUI.BOLD + "  ACTIVE REQUESTS (" + count + ")" + ConsoleUI.RESET);
+                System.out.println(ConsoleUI.GRAY + "  ────────────────────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
 
-                System.out.println("\n  REQUESTS (" + count + ")");
-                System.out.println("  ----------------------------------------------------------------------");
                 if (count == 0) {
-                    System.out.println("  No requests yet. Use Option 2 to add one.");
+                    System.out.println(ConsoleUI.GRAY + "  No active requests." + ConsoleUI.RESET);
                 } else {
-                    System.out.printf("  %-4s %-17s %-9s %-11s %s%n", "#", "AREA", "ITEM", "DELIVERED", "STATUS");
+                    System.out.println("  " + ConsoleUI.GRAY + ConsoleUI.pad("AREA", 17) + ConsoleUI.pad("ITEM", 10) + ConsoleUI.pad("PROGRESS", 16) + "STATUS" + ConsoleUI.RESET);
                     for (int i = 0; i < count; i++) {
                         ResourceRequest r = requests[i];
-                        String st = (!r.getArea().isRoadOpen() && r.getRemaining() > 0) ? "BLOCKED" : r.getStatus();
-                        System.out.printf("  %-4d %-17s %-9s %-11s %s%n",
-                                (i + 1), r.getArea().getName(), r.getItem(),
-                                r.getDelivered() + "/" + r.getNeeded(), st);
+                        System.out.print("  " + ConsoleUI.pad(r.getArea().getName(), 17));
+                        System.out.print(ConsoleUI.pad(r.getItem(), 10));
+                        System.out.print(ConsoleUI.pad(r.getDelivered() + " / " + r.getNeeded(), 16));
+                        System.out.println(ConsoleUI.tagStatus(r.getStatus()));
                     }
                 }
                 pause(sc);
 
             } else if (choice == 2) {
-                System.out.println("\n  SELECT AREA (0 to Back)");
-                for (int i = 0; i < areas.length; i++) {
-                    String road = areas[i].isRoadOpen() ? "OPEN" : "ROAD CLOSED";
-                    System.out.println("    " + (i + 1) + ". " + areas[i].getName()
-                            + " [" + areas[i].getDanger() + " | " + road + "]");
-                }
-                int a = readInt(sc, "  Area (0-4): ", 0, 4);
+                for (int i = 0; i < areas.length; i++)
+                    System.out.println("    " + (i + 1) + ". " + areas[i].getName());
+                int a = readInt(sc, "  Area (0-" + areas.length + "): ", 0, areas.length);
                 if (a == 0) continue;
 
-                Neighborhood selected = areas[a - 1];
-                String road = selected.isRoadOpen() ? "OPEN" : "CLOSED (Flooded)";
-
-                System.out.println("\n  [ " + selected.getName().toUpperCase() + " - " + selected.getDanger() + " ]");
-                System.out.println("  Situation  : " + selected.getSituation());
-                System.out.println("  Access Road: " + road + "  |  Score: " + selected.getPriorityScore()
-                        + "  |  Depot: " + selected.getNearestWarehouse());
-                System.out.println("  ------------------------------------------------------");
-
-                boolean found = false;
-                for (int i = 0; i < count; i++) {
-                    if (requests[i].getArea() == selected) {
-                        System.out.println("  * " + requests[i].getItem() + ": "
-                                + requests[i].getDelivered() + "/" + requests[i].getNeeded()
-                                + " (" + requests[i].getStatus() + ")");
-                        found = true;
-                    }
-                }
-                if (!found) {
-                    System.out.println("  * No requests yet.");
-                }
-                System.out.println("  ------------------------------------------------------");
-
-                System.out.println("  Request item:  1. Food   2. Water   3. Medical   0. Back");
-                int r = readInt(sc, "  Item (0-3): ", 0, 3);
+                int r = readInt(sc, "  Item (1.Food 2.Water 3.Medical 0.Back): ", 0, 3);
                 if (r == 0) continue;
-
-                if (count >= requests.length) {
-                    System.out.println("  Request list is full.");
-                    pause(sc);
-                    continue;
-                }
-
                 String item = (r == 1) ? "FOOD" : (r == 2) ? "WATER" : "MEDICAL";
                 int qty = readInt(sc, "  Units (1-5000): ", 1, 5000);
 
-                requests[count++] = new ResourceRequest(selected, item, qty);
-                System.out.println("  Saved: " + qty + " " + item + " for " + selected.getName() + ".");
+                if (count < requests.length) {
+                    ResourceRequest newReq = new ResourceRequest(areas[a - 1], item, qty);
+                    try { repo.saveRequest(newReq); requests[count++] = newReq; }
+                    catch (DatabaseException e) { System.out.println("  Error: " + e.getMessage()); }
+                }
                 pause(sc);
 
             } else if (choice == 3) {
-                if (count == 0) {
-                    System.out.println("\n  No requests to dispatch yet. Use Option 2 first.");
-                } else {
+                if (count > 0) {
                     service.dispatch(requests, count, warehouses);
-                }
+                    try {
+                        for (int i = 0; i < warehouses.length; i++) repo.saveWarehouse(warehouses[i]);
+                        for (int i = 0; i < count; i++) repo.updateRequest(requests[i]);
+                    } catch (DatabaseException e) {}
+                } else System.out.println("\n  No requests to dispatch.");
                 pause(sc);
 
             } else if (choice == 4) {
-                System.out.println("\n  RESTOCK WAREHOUSE");
-                System.out.println("    1. Bayport Central   2. Hillview Depot   0. Back");
-                int w = readInt(sc, "  Warehouse (0-2): ", 0, 2);
+                for (int i = 0; i < warehouses.length; i++) System.out.println("    " + (i + 1) + ". " + warehouses[i].getName());
+                int w = readInt(sc, "  Warehouse (0-" + warehouses.length + "): ", 0, warehouses.length);
                 if (w == 0) continue;
-
-                System.out.println("  Item:  1. Food   2. Water   3. Medical");
-                int r = readInt(sc, "  Item (1-3): ", 1, 3);
+                int r = readInt(sc, "  Item (1.Food 2.Water 3.Medical): ", 1, 3);
                 String item = (r == 1) ? "FOOD" : (r == 2) ? "WATER" : "MEDICAL";
-
-                int qty = readInt(sc, "  Units (1-5000): ", 1, 5000);
+                int qty = readInt(sc, "  Units: ", 1, 5000);
                 warehouses[w - 1].restock(item, qty);
-                System.out.println("  Updated: Added " + qty + " " + item + " to " + warehouses[w - 1].getName() + ".");
+                try { repo.saveWarehouse(warehouses[w - 1]); } catch (DatabaseException e) {}
                 pause(sc);
 
             } else if (choice == 5) {
-                System.out.println("\n  CHANGE DANGER LEVEL (0 to Back)");
-                for (int i = 0; i < areas.length; i++) {
-                    System.out.println("    " + (i + 1) + ". " + areas[i].getName() + " (" + areas[i].getDanger() + ")");
-                }
-                int a = readInt(sc, "  Area (0-4): ", 0, 4);
+                for (int i = 0; i < areas.length; i++) System.out.println("    " + (i + 1) + ". " + areas[i].getName());
+                int a = readInt(sc, "  Area (0-" + areas.length + "): ", 0, areas.length);
                 if (a == 0) continue;
-
-                System.out.println("  New level:  1. CRITICAL   2. HIGH   3. MEDIUM   4. LOW");
-                int d = readInt(sc, "  Level (1-4): ", 1, 4);
-                String newDanger = (d == 1) ? "CRITICAL" : (d == 2) ? "HIGH" : (d == 3) ? "MEDIUM" : "LOW";
-
-                areas[a - 1].setDanger(newDanger);
-                System.out.println("  Updated: " + areas[a - 1].getName() + " is now " + newDanger
-                        + " (Score: " + areas[a - 1].getPriorityScore() + ").");
+                int d = readInt(sc, "  Level (1.CRITICAL 2.HIGH 3.MEDIUM 4.LOW): ", 1, 4);
+                areas[a - 1].setDanger((d == 1) ? "CRITICAL" : (d == 2) ? "HIGH" : (d == 3) ? "MEDIUM" : "LOW");
+                try { repo.saveNeighborhood(areas[a - 1]); } catch (DatabaseException e) {}
                 pause(sc);
 
             } else if (choice == 6) {
-                System.out.println("\n  TOGGLE ROAD ACCESS (0 to Back)");
-                for (int i = 0; i < areas.length; i++) {
-                    String status = areas[i].isRoadOpen() ? "OPEN" : "CLOSED (Flooded)";
-                    System.out.println("    " + (i + 1) + ". " + areas[i].getName() + " [" + status + "]");
-                }
-                int a = readInt(sc, "  Select area to toggle (0-4): ", 0, 4);
+                for (int i = 0; i < areas.length; i++)
+                    System.out.println("    " + (i + 1) + ". " + areas[i].getName() + (areas[i].isRoadOpen() ? " [OPEN]" : " [CLOSED]"));
+                int a = readInt(sc, "  Toggle area (0-" + areas.length + "): ", 0, areas.length);
                 if (a == 0) continue;
+                areas[a - 1].setRoadOpen(!areas[a - 1].isRoadOpen());
+                try { repo.saveNeighborhood(areas[a - 1]); } catch (DatabaseException e) {}
+                pause(sc);
 
-                Neighborhood target = areas[a - 1];
-                target.setRoadOpen(!target.isRoadOpen());
-                String updated = target.isRoadOpen() ? "OPEN (Cleared for trucks)" : "CLOSED (Flooded - trucks held)";
-                System.out.println("  Road Alert: " + target.getName() + " is now " + updated + ".");
+            } else if (choice == 7) {
+                System.out.println("\n  [ SIMULATING NEXT DAY ]");
+                java.util.Random rand = new java.util.Random();
+
+                for (int i = 0; i < areas.length; i++) {
+                    Neighborhood n = areas[i];
+                    int risk = n.getName().equals("Harbor District") ? 40 : n.getName().equals("Old Town") ? 10 : 0;
+                    int roll = rand.nextInt(100);
+                    if (roll < risk && n.isRoadOpen()) {
+                        n.setRoadOpen(false);
+                        try { repo.saveNeighborhood(n); } catch (DatabaseException e) {}
+                        System.out.println("  ! Storm surge flooded " + n.getName() + "!");
+                    } else if (roll > 90 && !n.isRoadOpen()) {
+                        n.setRoadOpen(true);
+                        try { repo.saveNeighborhood(n); } catch (DatabaseException e) {}
+                        System.out.println("  ! Roads to " + n.getName() + " cleared.");
+                    }
+                }
+
+                int newReqs = 0;
+                for (int i = 0; i < areas.length && count < requests.length; i++) {
+                    Neighborhood n = areas[i];
+                    boolean hasPending = false;
+                    for (int j = 0; j < count; j++) if (requests[j].getArea() == n && requests[j].getRemaining() > 0) hasPending = true;
+
+                    if (!hasPending) {
+                        int amt = n.getPopulation() / 5;
+                        String item = rand.nextBoolean() ? "FOOD" : "WATER";
+                        ResourceRequest newReq = new ResourceRequest(n, item, amt);
+                        try { repo.saveRequest(newReq); requests[count++] = newReq; newReqs++; } catch (DatabaseException e) {}
+                    }
+                }
+                if (newReqs > 0) System.out.println("  ! " + newReqs + " new requests received.");
+
+                if (count > 0) {
+                    System.out.println("  [ AUTO-DISPATCHING... ]");
+                    service.dispatch(requests, count, warehouses);
+                    try {
+                        for (int i = 0; i < warehouses.length; i++) repo.saveWarehouse(warehouses[i]);
+                        for (int i = 0; i < count; i++) repo.updateRequest(requests[i]);
+                    } catch (DatabaseException e) {}
+                }
+                pause(sc);
+
+            } else if (choice == 8) {
+                System.out.println("\n  ADD NEW NEIGHBORHOOD");
+                System.out.print("  Name: "); String newName = sc.nextLine();
+                System.out.print("  Situation: "); String newSit = sc.nextLine();
+                int newPop = readInt(sc, "  Population: ", 1, 100000);
+                int d = readInt(sc, "  Danger (1.CRITICAL 2.HIGH 3.MEDIUM 4.LOW): ", 1, 4);
+                String newDanger = (d == 1) ? "CRITICAL" : (d == 2) ? "HIGH" : (d == 3) ? "MEDIUM" : "LOW";
+
+                for (int i = 0; i < warehouses.length; i++) System.out.println("    " + (i + 1) + ". " + warehouses[i].getName());
+                int w = readInt(sc, "  Nearest Warehouse (1-" + warehouses.length + "): ", 1, warehouses.length);
+
+                Neighborhood newArea = new Neighborhood(newName, newSit, newPop, newDanger, warehouses[w - 1].getName());
+                try {
+                    repo.saveNeighborhood(newArea);
+                    Neighborhood[] biggerAreas = new Neighborhood[areas.length + 1];
+                    for (int i = 0; i < areas.length; i++) biggerAreas[i] = areas[i];
+                    biggerAreas[areas.length] = newArea;
+                    areas = biggerAreas;
+                    System.out.println("  Success: " + newName + " added.");
+                } catch (DatabaseException e) {}
+                pause(sc);
+
+            } else if (choice == 9) {
+                System.out.println("\n  ADD NEW WAREHOUSE");
+                System.out.print("  Name: "); String wName = sc.nextLine();
+                int f = readInt(sc, "  Initial Food: ", 0, 100000);
+                int wa = readInt(sc, "  Initial Water: ", 0, 100000);
+                int m = readInt(sc, "  Initial Medical: ", 0, 100000);
+
+                ReliefCenter newWarehouse = new ReliefCenter(wName, f, wa, m);
+                try {
+                    repo.saveWarehouse(newWarehouse);
+                    ReliefCenter[] biggerWarehouses = new ReliefCenter[warehouses.length + 1];
+                    for (int i = 0; i < warehouses.length; i++) biggerWarehouses[i] = warehouses[i];
+                    biggerWarehouses[warehouses.length] = newWarehouse;
+                    warehouses = biggerWarehouses;
+                    System.out.println("  Success: " + wName + " added.");
+                } catch (DatabaseException e) {}
                 pause(sc);
 
             } else if (choice == 0) {
@@ -197,21 +257,19 @@ public class Main {
         while (true) {
             System.out.print(prompt);
             if (sc.hasNextInt()) {
-                int val = sc.nextInt();
+                int v = sc.nextInt();
                 sc.nextLine();
-                if (val >= min && val <= max) {
-                    return val;
-                }
-                System.out.println("  Enter a number from " + min + " to " + max + ".");
+                if (v >= min && v <= max) return v;
+                System.out.println("  Enter " + min + " to " + max + ".");
             } else {
-                System.out.println("  Numbers only, please.");
+                System.out.println("  Numbers only.");
                 sc.nextLine();
             }
         }
     }
 
     private static void pause(Scanner sc) {
-        System.out.print("\n  Press Enter to continue...");
+        System.out.print(ConsoleUI.GRAY + "\n  Press Enter..." + ConsoleUI.RESET);
         sc.nextLine();
     }
 }
