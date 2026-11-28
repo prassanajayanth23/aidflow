@@ -23,11 +23,14 @@ public class Database {
         try (Connection conn = getConnection(); Statement st = conn.createStatement()) {
             for (String sql : ddl) st.execute(sql);
         } catch (SQLException e) {
+            e.printStackTrace();
             throw new DatabaseException("Cannot initialise schema", e);
         }
     }
 }
 
 class DatabaseException extends RuntimeException {
-    public DatabaseException(String msg, Throwable cause) { super(msg, cause); }
+    public DatabaseException(String msg, Throwable cause) {
+        super(msg, cause);
+    }
 }
