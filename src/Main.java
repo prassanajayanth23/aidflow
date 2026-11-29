@@ -20,7 +20,6 @@ public class Main {
             System.out.println("FATAL: load failed — " + e.getMessage()); return;
         }
 
-        // First run seeding
         if (areas.length == 0) {
             areas = new Neighborhood[] {
                     new Neighborhood("Harbor District", "Coastal flooding, homes submerged", 500, "CRITICAL", "Bayport Central"),
@@ -54,41 +53,41 @@ public class Main {
                 totalMed += warehouses[i].getMedical();
             }
 
-            System.out.println(ConsoleUI.SLATE + "  ╭──────────────────────────────────────────────────────────────────────────╮" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.SLATE + "  │ " + ConsoleUI.RESET + ConsoleUI.BOLD + "AIDFLOW DISPATCH OS" + ConsoleUI.RESET + ConsoleUI.GRAY + "                                      v1.0.4 │" + ConsoleUI.RESET);
-            System.out.println(ConsoleUI.SLATE + "  ╰──────────────────────────────────────────────────────────────────────────╯" + ConsoleUI.RESET);
+            System.out.println("\n  " + ConsoleUI.BOLD + "AIDFLOW DISPATCH OS" + ConsoleUI.RESET + ConsoleUI.GRAY + " | v1.0.4" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.GRAY + "  ─────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
 
-            System.out.printf("  %s FOOD %s %s %d%n", ConsoleUI.BOLD, ConsoleUI.RESET, ConsoleUI.bar(totalFood, 1000, 30), totalFood);
-            System.out.printf("  %s WATER%s %s %d%n", ConsoleUI.BOLD, ConsoleUI.RESET, ConsoleUI.bar(totalWater, 1000, 30), totalWater);
-            System.out.printf("  %s MED  %s %s %d%n", ConsoleUI.BOLD, ConsoleUI.RESET, ConsoleUI.bar(totalMed, 100, 30), totalMed);
+            System.out.printf("  " + ConsoleUI.GRAY + "FOOD " + ConsoleUI.RESET + " %s %d%n", ConsoleUI.bar(totalFood, 1000, 30), totalFood);
+            System.out.printf("  " + ConsoleUI.GRAY + "WATER" + ConsoleUI.RESET + " %s %d%n", ConsoleUI.bar(totalWater, 1000, 30), totalWater);
+            System.out.printf("  " + ConsoleUI.GRAY + "MED  " + ConsoleUI.RESET + " %s %d%n", ConsoleUI.bar(totalMed, 100, 30), totalMed);
 
-            System.out.println(ConsoleUI.GRAY + "  ────────────────────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
-            System.out.println("  [" + ConsoleUI.SLATE + "1" + ConsoleUI.RESET + "] Overview Map      [" + ConsoleUI.SLATE + "2" + ConsoleUI.RESET + "] Add Request       [" + ConsoleUI.SLATE + "3" + ConsoleUI.RESET + "] " + ConsoleUI.CORAL + "RUN DISPATCH" + ConsoleUI.RESET);
-            System.out.println("  [" + ConsoleUI.SLATE + "4" + ConsoleUI.RESET + "] Restock Depot     [" + ConsoleUI.SLATE + "5" + ConsoleUI.RESET + "] Change Danger     [" + ConsoleUI.SLATE + "6" + ConsoleUI.RESET + "] Toggle Roads");
-            System.out.println("  [" + ConsoleUI.SLATE + "7" + ConsoleUI.RESET + "] Advance Time      [" + ConsoleUI.SLATE + "8" + ConsoleUI.RESET + "] Add Area          [" + ConsoleUI.SLATE + "9" + ConsoleUI.RESET + "] Add Warehouse");
-            System.out.println("  [" + ConsoleUI.SLATE + "0" + ConsoleUI.RESET + "] Exit System");
-            System.out.println(ConsoleUI.GRAY + "  ────────────────────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
+            System.out.println(ConsoleUI.GRAY + "  ─────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
 
-            int choice = readInt(sc, "  " + ConsoleUI.SLATE + "❯" + ConsoleUI.RESET + " Command: ", 0, 9);
+            System.out.println("  " + ConsoleUI.BOLD + "1" + ConsoleUI.RESET + " Overview       " + ConsoleUI.BOLD + "2" + ConsoleUI.RESET + " Add Request       " + ConsoleUI.BOLD + "3" + ConsoleUI.RESET + " " + ConsoleUI.GREEN + "Run Dispatch" + ConsoleUI.RESET);
+            System.out.println("  " + ConsoleUI.BOLD + "4" + ConsoleUI.RESET + " Restock        " + ConsoleUI.BOLD + "5" + ConsoleUI.RESET + " Change Danger     " + ConsoleUI.BOLD + "6" + ConsoleUI.RESET + " Toggle Roads");
+            System.out.println("  " + ConsoleUI.BOLD + "7" + ConsoleUI.RESET + " Advance Time   " + ConsoleUI.BOLD + "8" + ConsoleUI.RESET + " Add Area          " + ConsoleUI.BOLD + "9" + ConsoleUI.RESET + " Add Warehouse");
+            System.out.println("  " + ConsoleUI.BOLD + "0" + ConsoleUI.RESET + " Exit");
+            System.out.println(ConsoleUI.GRAY + "  ─────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
+
+            int choice = readInt(sc, ConsoleUI.GRAY + "  ❯ " + ConsoleUI.RESET + "Command: ", 0, 9);
 
             if (choice == 1) {
                 ConsoleUI.clear();
-                System.out.println(ConsoleUI.BOLD + "\n  CITY STATUS & LOGISTICS" + ConsoleUI.RESET);
-                System.out.println(ConsoleUI.GRAY + "  ────────────────────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
-                System.out.println("  " + ConsoleUI.GRAY + ConsoleUI.pad("AREA", 17) + ConsoleUI.pad("DANGER", 14) + ConsoleUI.pad("POP", 7) + ConsoleUI.pad("SCORE", 7) + ConsoleUI.pad("ROAD", 9) + "DEPOT" + ConsoleUI.RESET);
+                System.out.println("\n  " + ConsoleUI.BOLD + "CITY STATUS & LOGISTICS" + ConsoleUI.RESET);
+                System.out.println(ConsoleUI.GRAY + "  ─────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
+                System.out.println("  " + ConsoleUI.GRAY + ConsoleUI.pad("AREA", 17) + ConsoleUI.pad("DANGER", 12) + ConsoleUI.pad("POP", 7) + ConsoleUI.pad("SCORE", 7) + ConsoleUI.pad("ROAD", 9) + "DEPOT" + ConsoleUI.RESET);
 
                 for (int i = 0; i < areas.length; i++) {
                     System.out.print("  " + ConsoleUI.pad(areas[i].getName(), 17));
-                    System.out.print(ConsoleUI.pad(ConsoleUI.tagDanger(areas[i].getDanger()), 14));
+                    System.out.print(ConsoleUI.pad(ConsoleUI.tagDanger(areas[i].getDanger()), 12));
                     System.out.print(ConsoleUI.pad(String.valueOf(areas[i].getPopulation()), 7));
                     System.out.print(ConsoleUI.pad(String.valueOf(areas[i].getPriorityScore()), 7));
                     System.out.print(ConsoleUI.pad(ConsoleUI.tagRoad(areas[i].isRoadOpen()), 9));
                     System.out.println(areas[i].getNearestWarehouse());
                 }
 
-                System.out.println(ConsoleUI.GRAY + "\n  ────────────────────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
-                System.out.println(ConsoleUI.BOLD + "  ACTIVE REQUESTS (" + count + ")" + ConsoleUI.RESET);
-                System.out.println(ConsoleUI.GRAY + "  ────────────────────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
+                System.out.println(ConsoleUI.GRAY + "\n  ─────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
+                System.out.println("  " + ConsoleUI.BOLD + "ACTIVE REQUESTS (" + count + ")" + ConsoleUI.RESET);
+                System.out.println(ConsoleUI.GRAY + "  ─────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
 
                 if (count == 0) {
                     System.out.println(ConsoleUI.GRAY + "  No active requests." + ConsoleUI.RESET);
@@ -269,7 +268,7 @@ public class Main {
     }
 
     private static void pause(Scanner sc) {
-        System.out.print(ConsoleUI.GRAY + "\n  Press Enter..." + ConsoleUI.RESET);
+        System.out.print(ConsoleUI.GRAY + "\n  Press Enter to continue..." + ConsoleUI.RESET);
         sc.nextLine();
     }
 }

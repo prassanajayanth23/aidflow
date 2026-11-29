@@ -6,6 +6,12 @@ public class Database {
     private Database() { }
 
     public static Connection getConnection() throws SQLException {
+        try {
+            // Force Java to load the SQLite driver
+            Class.forName("org.sqlite.JDBC");
+        } catch (ClassNotFoundException e) {
+            throw new SQLException("SQLite JDBC Driver not found. Make sure the .jar is added.", e);
+        }
         return DriverManager.getConnection(URL);
     }
 

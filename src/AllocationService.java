@@ -31,11 +31,10 @@ public class AllocationService {
     private void printReport(ResourceRequest[] requests, int count) {
         int totalNeeded = 0, totalDelivered = 0;
 
-        System.out.println("\n" + ConsoleUI.SLATE + "  ╭──────────────────────────────────────────────────────────────────────────╮" + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.SLATE + "  │ " + ConsoleUI.RESET + ConsoleUI.BOLD + "OFFICIAL DISPATCH REPORT" + ConsoleUI.RESET + ConsoleUI.GRAY + "                                        │" + ConsoleUI.RESET);
-        System.out.println(ConsoleUI.SLATE + "  ╰──────────────────────────────────────────────────────────────────────────╯" + ConsoleUI.RESET);
+        System.out.println("\n  " + ConsoleUI.BOLD + "OFFICIAL DISPATCH REPORT" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.GRAY + "  ─────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
 
-        System.out.println("  " + ConsoleUI.GRAY + ConsoleUI.pad("AREA", 17) + ConsoleUI.pad("DANGER", 14) + ConsoleUI.pad("ITEM", 9) + ConsoleUI.pad("DELIVERED", 12) + ConsoleUI.pad("STATUS", 12) + "SENT FROM" + ConsoleUI.RESET);
+        System.out.println("  " + ConsoleUI.GRAY + ConsoleUI.pad("AREA", 17) + ConsoleUI.pad("DANGER", 12) + ConsoleUI.pad("ITEM", 9) + ConsoleUI.pad("DELIVERED", 12) + ConsoleUI.pad("STATUS", 12) + "SENT FROM" + ConsoleUI.RESET);
 
         for (int i = 0; i < count; i++) {
             ResourceRequest r = requests[i];
@@ -44,7 +43,7 @@ public class AllocationService {
             String status = r.getStatus();
 
             System.out.print("  " + ConsoleUI.pad(r.getArea().getName(), 17));
-            System.out.print(ConsoleUI.pad(ConsoleUI.tagDanger(r.getArea().getDanger()), 14));
+            System.out.print(ConsoleUI.pad(ConsoleUI.tagDanger(r.getArea().getDanger()), 12));
             System.out.print(ConsoleUI.pad(r.getItem(), 9));
             System.out.print(ConsoleUI.pad(r.getDelivered() + " / " + r.getNeeded(), 12));
             System.out.print(ConsoleUI.pad(ConsoleUI.tagStatus(status), 12));
@@ -62,7 +61,7 @@ public class AllocationService {
             }
         }
 
-        System.out.println(ConsoleUI.GRAY + "  ────────────────────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
+        System.out.println(ConsoleUI.GRAY + "  ─────────────────────────────────────────────────────────────" + ConsoleUI.RESET);
         System.out.printf("  TOTAL DELIVERED: %s%d / %d%s%n", ConsoleUI.BOLD, totalDelivered, totalNeeded, ConsoleUI.RESET);
         double rate = (totalNeeded == 0) ? 100 : ((double) totalDelivered / totalNeeded) * 100;
         System.out.printf("  EFFICIENCY RATE: %s %.1f%%%n", ConsoleUI.bar(totalDelivered, totalNeeded, 30), rate);

@@ -1,11 +1,13 @@
 public class ConsoleUI {
     public static final String RESET = "\u001B[0m";
     public static final String BOLD = "\u001B[1m";
-    public static final String CORAL = "\u001B[38;5;203m";
-    public static final String AMBER = "\u001B[38;5;214m";
-    public static final String MINT  = "\u001B[38;5;114m";
-    public static final String SLATE = "\u001B[38;5;61m";
-    public static final String GRAY  = "\u001B[38;5;246m";
+
+    // Standard, muted terminal colors
+    public static final String RED = "\u001B[31m";
+    public static final String GREEN = "\u001B[32m";
+    public static final String YELLOW = "\u001B[33m";
+    public static final String BLUE = "\u001B[34m";
+    public static final String GRAY = "\u001B[90m";
 
     public static void clear() {
         System.out.print("\033[H\033[2J");
@@ -29,25 +31,26 @@ public class ConsoleUI {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < filled; i++) sb.append("█");
         for (int i = 0; i < width - filled; i++) sb.append("░");
-        String color = (filled > width / 2) ? MINT : (filled > width / 4) ? AMBER : CORAL;
+
+        String color = (filled > width / 2) ? GREEN : (filled > width / 4) ? YELLOW : RED;
         return color + sb.toString() + RESET;
     }
 
     public static String tagDanger(String danger) {
-        if (danger.equals("CRITICAL")) return CORAL + BOLD + "● CRITICAL" + RESET;
-        if (danger.equals("HIGH"))     return AMBER + "● HIGH    " + RESET;
-        if (danger.equals("MEDIUM"))   return SLATE + "● MEDIUM  " + RESET;
-        return GRAY + "● LOW     " + RESET;
+        if (danger.equals("CRITICAL")) return RED + BOLD + "CRITICAL" + RESET;
+        if (danger.equals("HIGH"))     return YELLOW + "HIGH" + RESET;
+        if (danger.equals("MEDIUM"))   return BLUE + "MEDIUM" + RESET;
+        return GRAY + "LOW" + RESET;
     }
 
     public static String tagStatus(String status) {
-        if (status.equals("DONE"))    return MINT + "DONE" + RESET;
-        if (status.equals("BLOCKED")) return CORAL + "BLOCKED" + RESET;
-        if (status.equals("WAITING")) return AMBER + "WAITING" + RESET;
-        return SLATE + "PARTIAL" + RESET;
+        if (status.equals("DONE"))    return GREEN + "DONE" + RESET;
+        if (status.equals("BLOCKED")) return RED + "BLOCKED" + RESET;
+        if (status.equals("WAITING")) return YELLOW + "WAITING" + RESET;
+        return BLUE + "PARTIAL" + RESET;
     }
 
     public static String tagRoad(boolean isOpen) {
-        return isOpen ? MINT + "OPEN  " + RESET : CORAL + "CLOSED" + RESET;
+        return isOpen ? GREEN + "OPEN" + RESET : RED + "CLOSED" + RESET;
     }
 }
