@@ -7,6 +7,9 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 
 public class WebServer {
     private static AllocationService service = new AllocationService();
@@ -18,24 +21,7 @@ public class WebServer {
 
     public static void main(String[] args) throws Exception {
         Database.initialize();
-        areas = repo.loadNeighborhoods();
-        warehouses = repo.loadWarehouses();
-        count = repo.loadRequests(areas, requests);
-
-        if (areas.length == 0) {
-            areas = new Neighborhood[] {
-                    new Neighborhood("Harbor District", "Coastal flooding, homes submerged", 500, "CRITICAL", "Bayport Central"),
-                    new Neighborhood("Old Town", "Power outage, roads blocked", 700, "HIGH", "Bayport Central"),
-                    new Neighborhood("Market Square", "Water rising in lower streets", 450, "MEDIUM", "Bayport Central"),
-                    new Neighborhood("Hillview", "Safe high ground, sheltering evacuees", 350, "LOW", "Hillview Depot")
-            };
-            warehouses = new ReliefCenter[] {
-                    new ReliefCenter("Bayport Central", 300, 350, 25),
-                    new ReliefCenter("Hillview Depot", 200, 250, 15)
-            };
-            for (Neighborhood n : areas) repo.saveNeighborhood(n);
-            for (ReliefCenter w : warehouses) repo.saveWarehouse(w);
-        }
+        loadData();
 
         HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0);
         server.createContext("/", new StaticFileHandler());
@@ -44,7 +30,33 @@ public class WebServer {
 
         server.setExecutor(null);
         System.out.println("Server started on port 8080");
+        System.out.println("Open: http://127.0.0.1:8080");
         server.start();
+    }
+
+    private static void loadData() {
+        areas = repo.loadNeighborhoods();
+        warehouses = repo.loadWarehouses();
+        count = repo.loadRequests(areas, requests);
+
+        if (areas.length == 0) {
+            seedDatabase();
+        }
+    }
+
+    private static void seedDatabase() {
+        areas = new Neighborhood[] {
+                new Neighborhood("Harbor District", "Coastal flooding, homes submerged", 500, "CRITICAL", "Bayport Central"),
+                new Neighborhood("Old Town", "Power outage, roads blocked", 700, "HIGH", "Bayport Central"),
+                new Neighborhood("Market Square", "Water rising in lower streets", 450, "MEDIUM", "Bayport Central"),
+                new Neighborhood("Hillview", "Safe high ground, sheltering evacuees", 350, "LOW", "Hillview Depot")
+        };
+        warehouses = new ReliefCenter[] {
+                new ReliefCenter("Bayport Central", 300, 350, 25),
+                new ReliefCenter("Hillview Depot", 200, 250, 15)
+        };
+        for (Neighborhood n : areas) repo.saveNeighborhood(n);
+        for (ReliefCenter w : warehouses) repo.saveWarehouse(w);
     }
 
     static class StaticFileHandler implements HttpHandler {
@@ -121,6 +133,20 @@ public class WebServer {
 
                 for (ReliefCenter w : warehouses) repo.saveWarehouse(w);
                 for (int i = 0; i < count; i++) repo.updateRequest(requests[i]);
+            }
+            else if ("reset".equals(type)) {
+                try (Connection c = Database.getConnection(); Statement s = c.createStatement()) {
+                    s.executeUpdate("DROP TABLE IF EXISTS requests");
+                    s.executeUpdate("DROP TABLE IF EXISTS neighborhoods");
+                    s.executeUpdate("DROP TABLE IF EXISTS warehouses");
+                } catch (SQLException e) {
+                    logOutput = "Error resetting DB.";
+                }
+                Database.initialize();
+                seedDatabase();
+                count = 0;
+                requests = new ResourceRequest[500];
+                logOutput = "System has been reset. All data wiped and reseeded.";
             }
             else if ("add_request".equals(type)) {
                 String areaName = URLDecoder.decode(getParam(query, "area"), StandardCharsets.UTF_8.name());

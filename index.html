@@ -2,79 +2,85 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>AidFlow Command</title>
+    <title>AidFlow</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="bg-grid"></div>
-<div class="bg-glow"></div>
 
 <header class="header">
     <div class="logo">
-        <span class="logo-icon">A</span> AIDFLOW
+        <span class="logo-icon">A</span> AidFlow
     </div>
     <div class="actions">
-        <button class="btn btn-outline" onclick="doAction('simulate', 'Advanced to Next Day')">Simulate Day</button>
-        <button class="btn btn-primary" onclick="doAction('dispatch', 'Dispatch Executed')">
-            <span class="pulse-dot"></span> Execute Dispatch
-        </button>
+        <button class="btn btn-ghost" onclick="resetSystem()">Reset</button>
+        <button class="btn btn-secondary" onclick="doAction('simulate', 'Simulation advanced')">Simulate Day</button>
+        <button class="btn btn-primary" onclick="doAction('dispatch', 'Dispatch executed successfully')">Run Dispatch</button>
     </div>
 </header>
 
 <main class="container">
 
-    <!-- BENTO GRID TOP ROW -->
-    <div class="bento-top">
-        <div class="stat-card">
-            <div class="stat-label">System Status</div>
-            <div class="stat-value text-green">ONLINE</div>
-        </div>
+    <!-- Top Stats -->
+    <div class="stats-grid">
         <div class="stat-card">
             <div class="stat-label">Active Requests</div>
-            <div class="stat-value text-purple" id="stat-requests">0</div>
+            <div class="stat-value" id="stat-requests">0</div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">Total Stock</div>
-            <div class="stat-value text-beige" id="stat-stock">0</div>
+            <div class="stat-label">Total Inventory</div>
+            <div class="stat-value" id="stat-stock">0</div>
         </div>
-        <div class="stat-card highlight-card">
+        <div class="stat-card">
             <div class="stat-label">Critical Zones</div>
-            <div class="stat-value text-red" id="stat-critical">0</div>
+            <div class="stat-value" style="color: var(--danger)" id="stat-critical">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Road Closures</div>
+            <div class="stat-value" id="stat-closed">0</div>
         </div>
     </div>
 
-    <!-- MAIN GRID -->
-    <div class="bento-main">
+    <!-- Main Content -->
+    <div class="main-grid">
 
-        <!-- LEFT COL: AREAS & REQUESTS -->
-        <div class="col-left">
-            <div class="card">
-                <div class="card-header">
-                    <h2>Zone Status</h2>
-                </div>
+        <!-- Left Column -->
+        <div class="col">
+            <div class="panel">
+                <div class="panel-header"><h2>Neighborhoods</h2></div>
                 <table>
-                    <thead><tr><th>Area</th><th>Level</th><th>Score</th><th>Access</th></tr></thead>
+                    <thead><tr><th>Area</th><th>Threat</th><th>Score</th><th>Access</th></tr></thead>
                     <tbody id="areaBody"></tbody>
                 </table>
-                <div class="sub-section">
-                    <div class="form-row">
-                        <input type="text" id="newAreaName" placeholder="New Zone Name">
-                        <input type="number" id="newAreaPop" placeholder="Pop" value="500" style="max-width: 80px;">
-                        <select id="newAreaDanger">
-                            <option value="CRITICAL">Critical</option>
-                            <option value="HIGH">High</option>
-                            <option value="MEDIUM">Medium</option>
-                            <option value="LOW">Low</option>
-                        </select>
-                        <button class="btn btn-outline" onclick="addArea()">Add Zone</button>
-                    </div>
-                </div>
             </div>
 
-            <div class="card">
-                <div class="card-header">
-                    <h2>Deploy Resources</h2>
+            <div class="panel">
+                <div class="panel-header"><h2>Active Requests</h2></div>
+                <table>
+                    <thead><tr><th>Area</th><th>Item</th><th>Delivered</th><th>Status</th></tr></thead>
+                    <tbody id="requestBody"></tbody>
+                </table>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header"><h2>Add Neighborhood</h2></div>
+                <div class="form-row">
+                    <input type="text" id="newAreaName" placeholder="Area Name">
+                    <input type="number" id="newAreaPop" placeholder="Pop" value="500" style="max-width: 100px;">
+                    <select id="newAreaDanger">
+                        <option value="CRITICAL">Critical</option>
+                        <option value="HIGH">High</option>
+                        <option value="MEDIUM">Medium</option>
+                        <option value="LOW">Low</option>
+                    </select>
+                    <button class="btn btn-secondary" onclick="addArea()">Add</button>
                 </div>
+            </div>
+        </div>
+
+        <!-- Right Column -->
+        <div class="col">
+            <div class="panel">
+                <div class="panel-header"><h2>Deploy Resources</h2></div>
                 <div class="form-row">
                     <select id="reqArea"></select>
                     <select id="reqItem">
@@ -83,41 +89,38 @@
                         <option value="MEDICAL">Medical</option>
                     </select>
                     <input type="number" id="reqAmount" placeholder="Units" value="500" style="max-width: 100px;">
-                    <button class="btn btn-primary" onclick="addRequest()">Issue Request</button>
-                </div>
-
-                <div class="table-wrapper" style="margin-top: 20px;">
-                    <table>
-                        <thead><tr><th>Zone</th><th>Item</th><th>Progress</th><th>Status</th></tr></thead>
-                        <tbody id="requestBody"></tbody>
-                    </table>
+                    <button class="btn btn-primary" onclick="addRequest()">Submit</button>
                 </div>
             </div>
-        </div>
 
-        <!-- RIGHT COL: WAREHOUSES & LOG -->
-        <div class="col-right">
-            <div class="card">
-                <div class="card-header">
-                    <h2>Supply Depots</h2>
-                </div>
-                <div id="warehouseList" class="warehouse-list"></div>
+            <div class="panel">
+                <div class="panel-header"><h2>Supply Depots</h2></div>
+                <div id="warehouseList"></div>
 
-                <div class="sub-section">
+                <div style="margin-top: 24px; border-top: 1px solid var(--border); padding-top: 24px;">
                     <div class="form-row">
                         <select id="restockW"></select>
                         <select id="restockItem"><option value="FOOD">Food</option><option value="WATER">Water</option><option value="MEDICAL">Medical</option></select>
-                        <input type="number" id="restockAmt" value="500" style="max-width: 80px;">
-                        <button class="btn btn-outline" onclick="restock()">Restock</button>
+                        <input type="number" id="restockAmt" value="500" style="max-width: 100px;">
+                        <button class="btn btn-secondary" onclick="restock()">Restock</button>
                     </div>
                 </div>
             </div>
 
-            <div class="card terminal-card">
-                <div class="card-header">
-                    <h2>System Log</h2>
+            <div class="panel">
+                <div class="panel-header"><h2>Add Warehouse</h2></div>
+                <div class="form-row">
+                    <input type="text" id="newWName" placeholder="Depot Name">
+                    <input type="number" id="newWFood" placeholder="Food" value="100" style="max-width: 70px;">
+                    <input type="number" id="newWWater" placeholder="Water" value="100" style="max-width: 70px;">
+                    <input type="number" id="newWMed" placeholder="Med" value="10" style="max-width: 70px;">
+                    <button class="btn btn-secondary" onclick="addWarehouse()">Add</button>
                 </div>
-                <pre id="systemLog" class="terminal">Awaiting command...</pre>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header"><h2>Java API Response</h2></div>
+                <pre id="jsonLog" class="terminal" style="color: var(--accent);">// Awaiting data...</pre>
             </div>
         </div>
     </div>
