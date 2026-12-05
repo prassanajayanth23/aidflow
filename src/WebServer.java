@@ -23,14 +23,18 @@ public class WebServer {
         Database.initialize();
         loadData();
 
-        HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0);
+        // Read PORT from environment variable for cloud deployment, fallback to 8080 for local
+        String portStr = System.getenv("PORT");
+        int port = (portStr != null) ? Integer.parseInt(portStr) : 8080;
+
+        HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         server.createContext("/", new StaticFileHandler());
         server.createContext("/api/data", new DataHandler());
         server.createContext("/api/action", new ActionHandler());
 
         server.setExecutor(null);
-        System.out.println("Server started on port 8080");
-        System.out.println("Open: http://127.0.0.1:8080");
+        System.out.println("Server started on port " + port);
+        System.out.println("Open: http://127.0.0.1:" + port);
         server.start();
     }
 
