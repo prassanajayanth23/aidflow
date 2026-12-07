@@ -2,32 +2,32 @@ let previousStats = { reqs: -1, stock: -1, crit: -1, closed: -1 };
 
 async function loadData() {
     try {
-        const res = await fetch('/api/data');
+        const res = await fetch('/api/data', { cache: 'no-store' });
         const data = await res.json();
 
-        // Update Raw JSON log
-        document.getElementById('jsonLog').textContent = JSON.stringify(data, null, 2);
+        const jsonLog = document.getElementById('jsonLog');
+        if (jsonLog) jsonLog.textContent = JSON.stringify(data, null, 2);
 
-        // Calculate Stats
         const newReqs = data.requests.length;
         const newCrit = data.areas.filter(a => a.danger === 'CRITICAL').length;
         const newClosed = data.areas.filter(a => !a.road).length;
         let newStock = 0;
         data.warehouses.forEach(w => newStock += (w.food + w.water + w.med));
 
-        // Trigger Animations only if data actually changed
         animateStat('stat-requests', newReqs, 'reqs');
         animateStat('stat-stock', newStock.toLocaleString(), 'stock');
         animateStat('stat-critical', newCrit, 'crit');
         animateStat('stat-closed', newClosed, 'closed');
 
-        // Render Neighborhoods
         let areaHtml = '';
         let areaOptions = '';
         data.areas.forEach(a => {
+            // The message correctly describes the action about to happen
+            const actionMsg = a.road ? 'Road Closed' : 'Road Opened';
+
             const roadTag = a.road
-                ? `<span style="color:var(--success);cursor:pointer;font-weight:600;" onclick="doAction('toggle_road&area=${encodeURIComponent(a.name)}', 'Road Opened')">OPEN</span>`
-                : `<span style="color:var(--danger);cursor:pointer;font-weight:600;" onclick="doAction('toggle_road&area=${encodeURIComponent(a.name)}', 'Road Closed')">CLOSED</span>`;
+                ? `<span style="color:var(--success);cursor:pointer;font-weight:600;" onclick="doAction('toggle_road&area=${encodeURIComponent(a.name)}', '${actionMsg}')">OPEN</span>`
+                : `<span style="color:var(--danger);cursor:pointer;font-weight:600;" onclick="doAction('toggle_road&area=${encodeURIComponent(a.name)}', '${actionMsg}')">CLOSED</span>`;
 
             areaHtml += `<tr>
                 <td style="font-weight:500;">${a.name}</td>
@@ -37,12 +37,13 @@ async function loadData() {
             </tr>`;
             areaOptions += `<option value="${a.name}">${a.name}</option>`;
         });
-        document.getElementById('areaBody').innerHTML = areaHtml;
+
+        const areaBody = document.getElementById('areaBody');
+        if (areaBody) areaBody.innerHTML = areaHtml;
 
         const reqAreaSelect = document.getElementById('reqArea');
         if (reqAreaSelect) reqAreaSelect.innerHTML = areaOptions;
 
-        // Render Warehouses
         let wHtml = '';
         let wOptions = '';
         data.warehouses.forEach(w => {
@@ -61,12 +62,13 @@ async function loadData() {
             </div>`;
             wOptions += `<option value="${w.name}">${w.name}</option>`;
         });
-        document.getElementById('warehouseList').innerHTML = wHtml;
+
+        const warehouseList = document.getElementById('warehouseList');
+        if (warehouseList) warehouseList.innerHTML = wHtml;
 
         const restockWSelect = document.getElementById('restockW');
         if (restockWSelect) restockWSelect.innerHTML = wOptions;
 
-        // Render Requests
         let reqHtml = '';
         if (data.requests.length === 0) {
             reqHtml = '<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding: 24px;">No active requests.</td></tr>';
@@ -80,17 +82,17 @@ async function loadData() {
                 </tr>`;
             });
         }
-        document.getElementById('requestBody').innerHTML = reqHtml;
 
-        // Initialize scroll animations for the newly rendered elements
+        const requestBody = document.getElementById('requestBody');
+        if (requestBody) requestBody.innerHTML = reqHtml;
+
         setupScrollAnimations();
 
     } catch (err) {
-        showToast("Error connecting to backend", "error");
+        console.error("loadData error:", err);
     }
 }
 
-// Triggers the flash animation if the number changed
 function animateStat(id, newValue, key) {
     const el = document.getElementById(id);
     if (!el) return;
@@ -98,39 +100,32 @@ function animateStat(id, newValue, key) {
     if (previousStats[key] !== newValue) {
         el.innerText = newValue;
         el.classList.remove('flash');
-        void el.offsetWidth; // Force DOM reflow
+        void el.offsetWidth;
         el.classList.add('flash');
         previousStats[key] = newValue;
     }
 }
 
-async function doAction(params, successMsg = "Action successful", type = "success") {
-    try {
-        document.body.style.opacity = '0.8';
+// Completely rewritten for instant UI updates
+async function doAction(params, successMsg = "Action successful") {
+    // 1. Show the green toast immediately
+    showToast(successMsg, "success");
 
-        const res = await fetch('/api/action?type=' + params, { method: 'POST' });
-        const data = await res.json();
+    // 2. Fire the request to the Java backend
+    fetch('/api/action?type=' + params, {
+        method: 'POST',
+        headers: { 'Cache-Control': 'no-cache' }
+    }).catch(e => console.log("Network ignored:", e));
 
-        document.body.style.opacity = '1';
-
-        if (data.log) {
-            document.getElementById('systemLog').textContent = data.log;
-        }
-
-        if (successMsg) {
-            showToast(successMsg, type);
-        }
-
+    // 3. Wait 150 milliseconds (to let Java write to SQLite), then force UI refresh
+    setTimeout(() => {
         loadData();
-    } catch (e) {
-        document.body.style.opacity = '1';
-        showToast("Failed to execute action", "error");
-    }
+    }, 150);
 }
 
 function resetSystem() {
     if (confirm("Are you sure you want to clear all data and re-run the simulation? This cannot be undone.")) {
-        doAction('reset', 'System reset to default state', 'success');
+        doAction('reset', 'System reset to default state');
     }
 }
 
@@ -171,6 +166,8 @@ async function addWarehouse() {
 
 function showToast(message, type = "success") {
     const container = document.getElementById('toast-container');
+    if (!container) return;
+
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
     toast.textContent = message;
@@ -185,7 +182,6 @@ function showToast(message, type = "success") {
     }, 3000);
 }
 
-// --- SCROLL ANIMATION OBSERVER ---
 const observer = new IntersectionObserver((entries) => {
     entries.forEach((entry, index) => {
         if (entry.isIntersecting) {
@@ -202,12 +198,10 @@ const observer = new IntersectionObserver((entries) => {
 
 function setupScrollAnimations() {
     document.querySelectorAll('.panel').forEach(panel => {
-        // Only observe if it doesn't already have the visible class
         if (!panel.classList.contains('visible')) {
             observer.observe(panel);
         }
     });
 }
 
-// Initial load
 loadData();

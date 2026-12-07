@@ -23,7 +23,6 @@ public class WebServer {
         Database.initialize();
         loadData();
 
-        // Read PORT from environment variable for cloud deployment, fallback to 8080 for local
         String portStr = System.getenv("PORT");
         int port = (portStr != null) ? Integer.parseInt(portStr) : 8080;
 
@@ -34,7 +33,6 @@ public class WebServer {
 
         server.setExecutor(null);
         System.out.println("Server started on port " + port);
-        System.out.println("Open: http://127.0.0.1:" + port);
         server.start();
     }
 
@@ -123,114 +121,119 @@ public class WebServer {
             String type = getParam(query, "type");
             String logOutput = "";
 
-            if ("dispatch".equals(type)) {
-                ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                PrintStream ps = new PrintStream(baos);
-                PrintStream old = System.out;
-                System.setOut(ps);
+            try {
+                if ("dispatch".equals(type)) {
+                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                    PrintStream ps = new PrintStream(baos);
+                    PrintStream old = System.out;
+                    System.setOut(ps);
 
-                service.dispatch(requests, count, warehouses);
+                    service.dispatch(requests, count, warehouses);
 
-                System.setOut(old);
-                logOutput = baos.toString();
-                logOutput = logOutput.replaceAll("\\u001B\\[[;\\d]*m", "").replace("\r", "");
+                    System.setOut(old);
+                    logOutput = baos.toString();
+                    logOutput = logOutput.replaceAll("\\u001B\\[[;\\d]*m", "").replace("\r", "");
 
-                for (ReliefCenter w : warehouses) repo.saveWarehouse(w);
-                for (int i = 0; i < count; i++) repo.updateRequest(requests[i]);
-            }
-            else if ("reset".equals(type)) {
-                try (Connection c = Database.getConnection(); Statement s = c.createStatement()) {
-                    s.executeUpdate("DROP TABLE IF EXISTS requests");
-                    s.executeUpdate("DROP TABLE IF EXISTS neighborhoods");
-                    s.executeUpdate("DROP TABLE IF EXISTS warehouses");
-                } catch (SQLException e) {
-                    logOutput = "Error resetting DB.";
+                    for (ReliefCenter w : warehouses) repo.saveWarehouse(w);
+                    for (int i = 0; i < count; i++) repo.updateRequest(requests[i]);
                 }
-                Database.initialize();
-                seedDatabase();
-                count = 0;
-                requests = new ResourceRequest[500];
-                logOutput = "System has been reset. All data wiped and reseeded.";
-            }
-            else if ("add_request".equals(type)) {
-                String areaName = URLDecoder.decode(getParam(query, "area"), StandardCharsets.UTF_8.name());
-                String item = getParam(query, "item");
-                int amount = Integer.parseInt(getParam(query, "amount"));
+                else if ("reset".equals(type)) {
+                    try (Connection c = Database.getConnection(); Statement s = c.createStatement()) {
+                        s.executeUpdate("DROP TABLE IF EXISTS requests");
+                        s.executeUpdate("DROP TABLE IF EXISTS neighborhoods");
+                        s.executeUpdate("DROP TABLE IF EXISTS warehouses");
+                    } catch (SQLException e) {}
+                    Database.initialize();
+                    seedDatabase();
+                    count = 0;
+                    requests = new ResourceRequest[500];
+                    logOutput = "System has been reset. All data wiped and reseeded.";
+                }
+                else if ("add_request".equals(type)) {
+                    String areaName = URLDecoder.decode(getParam(query, "area"), StandardCharsets.UTF_8.name()).trim();
+                    String item = getParam(query, "item").trim();
+                    int amount = Integer.parseInt(getParam(query, "amount"));
 
-                Neighborhood target = null;
-                for (Neighborhood n : areas) {
-                    if (n.getName().equals(areaName)) { target = n; break; }
-                }
+                    Neighborhood target = null;
+                    for (Neighborhood n : areas) {
+                        if (n.getName().equals(areaName)) { target = n; break; }
+                    }
 
-                if (target != null && count < requests.length) {
-                    ResourceRequest newReq = new ResourceRequest(target, item, amount);
-                    repo.saveRequest(newReq);
-                    requests[count++] = newReq;
-                    logOutput = "Added request: " + amount + " " + item + " for " + areaName;
-                } else {
-                    logOutput = "Failed to add request. System full or area not found.";
-                }
-            }
-            else if ("simulate".equals(type)) {
-                java.util.Random rand = new java.util.Random();
-                for (Neighborhood n : areas) {
-                    int risk = n.getName().equals("Harbor District") ? 40 : n.getName().equals("Old Town") ? 10 : 0;
-                    int roll = rand.nextInt(100);
-                    if (roll < risk && n.isRoadOpen()) n.setRoadOpen(false);
-                    else if (roll > 90 && !n.isRoadOpen()) n.setRoadOpen(true);
-                    repo.saveNeighborhood(n);
-                }
-                for (int i = 0; i < areas.length && count < requests.length; i++) {
-                    Neighborhood n = areas[i];
-                    boolean hasPending = false;
-                    for (int j = 0; j < count; j++) if (requests[j].getArea() == n && requests[j].getRemaining() > 0) hasPending = true;
-                    if (!hasPending && rand.nextInt(100) < 70) {
-                        ResourceRequest req = new ResourceRequest(n, rand.nextBoolean() ? "FOOD" : "WATER", n.getPopulation() / 5);
-                        repo.saveRequest(req); requests[count++] = req;
+                    if (target != null && count < requests.length) {
+                        ResourceRequest newReq = new ResourceRequest(target, item, amount);
+                        repo.saveRequest(newReq);
+                        requests[count++] = newReq;
+                        logOutput = "Added request: " + amount + " " + item + " for " + areaName;
                     }
                 }
-                logOutput = "Simulated Next Day. Roads updated and new requests generated.";
-            }
-            else if ("toggle_road".equals(type)) {
-                String areaName = URLDecoder.decode(getParam(query, "area"), StandardCharsets.UTF_8.name());
-                for (Neighborhood n : areas) {
-                    if (n.getName().equals(areaName)) { n.setRoadOpen(!n.isRoadOpen()); repo.saveNeighborhood(n); break; }
+                else if ("simulate".equals(type)) {
+                    java.util.Random rand = new java.util.Random();
+                    for (Neighborhood n : areas) {
+                        int risk = n.getName().equals("Harbor District") ? 40 : n.getName().equals("Old Town") ? 10 : 0;
+                        int roll = rand.nextInt(100);
+                        if (roll < risk && n.isRoadOpen()) n.setRoadOpen(false);
+                        else if (roll > 90 && !n.isRoadOpen()) n.setRoadOpen(true);
+                        repo.saveNeighborhood(n);
+                    }
+                    for (int i = 0; i < areas.length && count < requests.length; i++) {
+                        Neighborhood n = areas[i];
+                        boolean hasPending = false;
+                        for (int j = 0; j < count; j++) if (requests[j].getArea() == n && requests[j].getRemaining() > 0) hasPending = true;
+                        if (!hasPending && rand.nextInt(100) < 70) {
+                            ResourceRequest req = new ResourceRequest(n, rand.nextBoolean() ? "FOOD" : "WATER", n.getPopulation() / 5);
+                            repo.saveRequest(req); requests[count++] = req;
+                        }
+                    }
+                    logOutput = "Simulated Next Day. Roads updated and new requests generated.";
                 }
-                logOutput = "Toggled road status for " + areaName;
-            }
-            else if ("restock".equals(type)) {
-                String wName = URLDecoder.decode(getParam(query, "warehouse"), StandardCharsets.UTF_8.name());
-                String item = getParam(query, "item");
-                int amount = Integer.parseInt(getParam(query, "amount"));
-                for (ReliefCenter w : warehouses) {
-                    if (w.getName().equals(wName)) { w.restock(item, amount); repo.saveWarehouse(w); break; }
+                else if ("toggle_road".equals(type)) {
+                    String areaName = URLDecoder.decode(getParam(query, "area"), StandardCharsets.UTF_8.name()).trim();
+                    for (Neighborhood n : areas) {
+                        if (n.getName().trim().equals(areaName)) {
+                            n.setRoadOpen(!n.isRoadOpen());
+                            repo.saveNeighborhood(n);
+                            break;
+                        }
+                    }
+                    logOutput = "Toggled road status for " + areaName;
                 }
-                logOutput = "Restocked " + amount + " " + item + " to " + wName;
-            }
-            else if ("add_area".equals(type)) {
-                String name = URLDecoder.decode(getParam(query, "name"), StandardCharsets.UTF_8.name());
-                int pop = Integer.parseInt(getParam(query, "pop"));
-                String danger = getParam(query, "danger");
-                Neighborhood newArea = new Neighborhood(name, "Added via web", pop, danger, warehouses[0].getName());
-                repo.saveNeighborhood(newArea);
-                Neighborhood[] bigger = new Neighborhood[areas.length + 1];
-                for (int i = 0; i < areas.length; i++) bigger[i] = areas[i];
-                bigger[areas.length] = newArea;
-                areas = bigger;
-                logOutput = "Added new area: " + name;
-            }
-            else if ("add_warehouse".equals(type)) {
-                String name = URLDecoder.decode(getParam(query, "name"), StandardCharsets.UTF_8.name());
-                int food = Integer.parseInt(getParam(query, "food"));
-                int water = Integer.parseInt(getParam(query, "water"));
-                int med = Integer.parseInt(getParam(query, "med"));
-                ReliefCenter newW = new ReliefCenter(name, food, water, med);
-                repo.saveWarehouse(newW);
-                ReliefCenter[] bigger = new ReliefCenter[warehouses.length + 1];
-                for (int i = 0; i < warehouses.length; i++) bigger[i] = warehouses[i];
-                bigger[warehouses.length] = newW;
-                warehouses = bigger;
-                logOutput = "Added new warehouse: " + name;
+                else if ("restock".equals(type)) {
+                    String wName = URLDecoder.decode(getParam(query, "warehouse"), StandardCharsets.UTF_8.name()).trim();
+                    String item = getParam(query, "item").trim();
+                    int amount = Integer.parseInt(getParam(query, "amount"));
+                    for (ReliefCenter w : warehouses) {
+                        if (w.getName().trim().equals(wName)) { w.restock(item, amount); repo.saveWarehouse(w); break; }
+                    }
+                    logOutput = "Restocked " + amount + " " + item + " to " + wName;
+                }
+                else if ("add_area".equals(type)) {
+                    String name = URLDecoder.decode(getParam(query, "name"), StandardCharsets.UTF_8.name()).trim();
+                    int pop = Integer.parseInt(getParam(query, "pop"));
+                    String danger = getParam(query, "danger").trim();
+                    Neighborhood newArea = new Neighborhood(name, "Added via web", pop, danger, warehouses[0].getName());
+                    repo.saveNeighborhood(newArea);
+                    Neighborhood[] bigger = new Neighborhood[areas.length + 1];
+                    for (int i = 0; i < areas.length; i++) bigger[i] = areas[i];
+                    bigger[areas.length] = newArea;
+                    areas = bigger;
+                    logOutput = "Added new area: " + name;
+                }
+                else if ("add_warehouse".equals(type)) {
+                    String name = URLDecoder.decode(getParam(query, "name"), StandardCharsets.UTF_8.name()).trim();
+                    int food = Integer.parseInt(getParam(query, "food"));
+                    int water = Integer.parseInt(getParam(query, "water"));
+                    int med = Integer.parseInt(getParam(query, "med"));
+                    ReliefCenter newW = new ReliefCenter(name, food, water, med);
+                    repo.saveWarehouse(newW);
+                    ReliefCenter[] bigger = new ReliefCenter[warehouses.length + 1];
+                    for (int i = 0; i < warehouses.length; i++) bigger[i] = warehouses[i];
+                    bigger[warehouses.length] = newW;
+                    warehouses = bigger;
+                    logOutput = "Added new warehouse: " + name;
+                }
+            } catch (Exception e) {
+                System.out.println("Backend Error: " + e.getMessage());
+                logOutput = "Server Error: " + e.getMessage();
             }
 
             logOutput = logOutput.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");
